@@ -1,0 +1,105 @@
+name: Deploy to Atlassian
+
+# Run this from the GitHub "Actions" tab. It registers the Forge app (first run only),
+# deploys it, and installs it on your Jira site. No local tools needed.
+#
+# Needs two repository secrets (Settings > Secrets and variables > Actions):
+#   FORGE_EMAIL      the email of your Atlassian account
+#   FORGE_API_TOKEN  an API token from https://id.atlassian.com/manage-profile/security/api-tokens
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Your Jira site, for example myteam.atlassian.net (leave empty to skip install)"
+        required: false
+        default: ""
+      environment:
+        description: "Forge environment"
+        type: choice
+        options: [development, production]
+        default: development
+      demo_site:
+        description: "Also create a free 90-day demo site with Rovo and install there"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+      SITE: ${{ github.event.inputs.site }}
+      FORGE_ENV: ${{ github.event.inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check secrets
+        run: |
+          if [ -z "$FORGE_EMAIL" ] || [ -z "$FORGE_API_TOKEN" ]; then
+            echo "::error::Add the FORGE_EMAIL and FORGE_API_TOKEN secrets first (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+
+      - name: Install
+        run: |
+          npm ci
+          npm install -g @forge/cli@16
+          forge settings set usage-analytics false
+          forge whoami
+
+      - name: Run tests
+        run: npm test
+
+      - name: Register app (first run only)
+        run: |
+          if grep -q "app/00000000-0000-0000-0000-000000000000" manifest.yml; then
+            SPACE=$(forge developer-spaces list --json --non-interactive 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);const a=Array.isArray(j)?j:(j.developerSpaces||j.spaces||j.data||[]);process.stdout.write(a[0]?.id||a[0]?.developerSpaceId||'')}catch{}})")
+            if [ -z "$SPACE" ]; then
+              echo "No Developer Space found, creating one"
+              forge developer-spaces create "Halal Trail" --non-interactive || true
+              SPACE=$(forge developer-spaces list --json --non-interactive 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);const a=Array.isArray(j)?j:(j.developerSpaces||j.spaces||j.data||[]);process.stdout.write(a[0]?.id||a[0]?.developerSpaceId||'')}catch{}})")
+            fi
+            if [ -n "$SPACE" ]; then
+              forge register "Halal Trail" --accept-terms --non-interactive --developer-space-id "$SPACE"
+            else
+              forge register "Halal Trail" --accept-terms --non-interactive
+            fi
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add manifest.yml
+            git commit -m "Register Forge app"
+            git push
+          else
+            echo "App already registered"
+          fi
+          grep "id: ari:cloud:ecosystem" manifest.yml
+
+      - name: Deploy
+        run: forge deploy -e "$FORGE_ENV" --non-interactive
+
+      - name: Install on Jira site
+        if: ${{ github.event.inputs.site != '' }}
+        run: |
+          SITE_CLEAN=$(echo "$SITE" | sed -E 's#^https?://##; s#/.*$##')
+          forge install --site "$SITE_CLEAN" --product jira -e "$FORGE_ENV" --non-interactive --confirm-scopes \
+            || forge install --upgrade --site "$SITE_CLEAN" --product jira -e "$FORGE_ENV" --non-interactive --confirm-scopes
+
+      - name: Demo site with Rovo
+        if: ${{ github.event.inputs.demo_site == 'true' }}
+        run: |
+          forge site provision --non-interactive || echo "Demo site may already exist"
+          forge install --demo-site --product jira -e "$FORGE_ENV" --non-interactive --confirm-scopes \
+            || forge install --upgrade --demo-site --product jira -e "$FORGE_ENV" --non-interactive --confirm-scopes
+
+      - name: Show installations
+        if: always()
+        run: forge install list -e "$FORGE_ENV" || true
