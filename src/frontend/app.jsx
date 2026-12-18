@@ -643,8 +643,7 @@ const App = () => {
 
   return (
     <Stack space="space.200">
-      <Inline spread="space-between" alignBlock="center">
-        <Heading size="large">Halal Trail</Heading>
+      <Inline alignInline="end">
         <Text>Today: {data.today}</Text>
       </Inline>
       <Tabs id="tabs" selected={tab} onChange={setTab}>
