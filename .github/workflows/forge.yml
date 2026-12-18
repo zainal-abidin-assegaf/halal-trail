@@ -23,6 +23,11 @@ on:
         description: "Also create a free 90-day demo site with Rovo and install there"
         type: boolean
         default: false
+      app_copy:
+        description: "Which copy of the app: main (installation link for judges) or marketplace (separate copy for the Marketplace listing)"
+        type: choice
+        options: [main, marketplace]
+        default: main
 
 permissions:
   contents: write
@@ -35,6 +40,7 @@ jobs:
       FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
       SITE: ${{ github.event.inputs.site }}
       FORGE_ENV: ${{ github.event.inputs.environment }}
+      APP_COPY: ${{ github.event.inputs.app_copy || 'main' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -59,8 +65,20 @@ jobs:
       - name: Run tests
         run: npm test
 
+      - name: Select app copy
+        run: |
+          if [ "$APP_COPY" = "marketplace" ]; then
+            if [ ! -f manifest.marketplace.yml ]; then
+              sed -E 's#app/[0-9a-f-]{36}#app/00000000-0000-0000-0000-000000000000#' manifest.yml > manifest.marketplace.yml
+            fi
+            cp manifest.marketplace.yml manifest.yml
+          fi
+          grep "id: ari:cloud:ecosystem" manifest.yml
+
       - name: Register app (first run only)
         run: |
+          APP_NAME="Halal Trail"
+          [ "$APP_COPY" = "marketplace" ] && APP_NAME="Halal Trail for Marketplace"
           if grep -q "app/00000000-0000-0000-0000-000000000000" manifest.yml; then
             SPACE=$(forge developer-spaces list --json --non-interactive 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);const a=Array.isArray(j)?j:(j.developerSpaces||j.spaces||j.data||[]);process.stdout.write(a[0]?.id||a[0]?.developerSpaceId||'')}catch{}})")
             if [ -z "$SPACE" ]; then
@@ -69,14 +87,21 @@ jobs:
               SPACE=$(forge developer-spaces list --json --non-interactive 2>/dev/null | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const j=JSON.parse(s);const a=Array.isArray(j)?j:(j.developerSpaces||j.spaces||j.data||[]);process.stdout.write(a[0]?.id||a[0]?.developerSpaceId||'')}catch{}})")
             fi
             if [ -n "$SPACE" ]; then
-              forge register "Halal Trail" --accept-terms --non-interactive --developer-space-id "$SPACE"
+              forge register "$APP_NAME" --accept-terms --non-interactive --developer-space-id "$SPACE"
             else
-              forge register "Halal Trail" --accept-terms --non-interactive
+              forge register "$APP_NAME" --accept-terms --non-interactive
             fi
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add manifest.yml
-            git commit -m "Register Forge app"
+            if [ "$APP_COPY" = "marketplace" ]; then
+              cp manifest.yml manifest.marketplace.yml
+              git checkout manifest.yml
+              git add manifest.marketplace.yml
+              cp manifest.marketplace.yml manifest.yml
+            else
+              git add manifest.yml
+            fi
+            git commit -m "Register Forge app ($APP_COPY)"
             git push
           else
             echo "App already registered"
