@@ -26,20 +26,25 @@ modules:
       name: Check ingredients for halal risk
       function: fn-ingredients
       actionVerb: GET
-      description: "Screen an ingredient list (recipe, supplier spec or label, English or Bahasa Indonesia) for halal risk. Returns each ingredient as prohibited, critical (needs certificate), low or unknown, with the reason and what to ask the supplier."
+      description: "Screen an ingredient list (recipe, supplier spec or label, English
+        or Bahasa Indonesia) for halal risk. Returns each ingredient as
+        prohibited, critical (needs certificate), low or unknown, with the
+        reason and what to ask the supplier."
       inputs:
         ingredients:
           title: Ingredients
           type: string
           required: true
-          description: The ingredient list as plain text, separated by commas, e.g. "wheat flour, E471, gelatin, salt".
+          description: The ingredient list as plain text, separated by commas, e.g. "wheat
+            flour, E471, gelatin, salt".
     - key: get-compliance-overview
       name: Get halal compliance overview
       function: fn-overview
       actionVerb: GET
       description: >-
-        Get the current halal compliance status of the company: how many products are halal OK or at
-        risk, which materials have expired, missing or expiring halal certificates, and the next expiries.
+        Get the current halal compliance status of the company: how many
+        products are halal OK or at risk, which materials have expired, missing
+        or expiring halal certificates, and the next expiries.
       inputs:
         scope:
           title: Scope
@@ -51,8 +56,9 @@ modules:
       function: fn-product
       actionVerb: GET
       description: >-
-        Check the halal status of one product by name, listing every material it uses with the status
-        of that material's halal certificate and anything that blocks certification.
+        Check the halal status of one product by name, listing every material it
+        uses with the status of that material's halal certificate and anything
+        that blocks certification.
       inputs:
         product:
           title: Product name
@@ -64,8 +70,9 @@ modules:
       function: fn-impact
       actionVerb: GET
       description: >-
-        For one raw material, show its halal certificate, status, and every product that uses it. Use it
-        to answer "what happens if this supplier's certificate expires" or "which products use gelatin".
+        For one raw material, show its halal certificate, status, and every
+        product that uses it. Use it to answer "what happens if this supplier's
+        certificate expires" or "which products use gelatin".
       inputs:
         material:
           title: Material name
@@ -77,19 +84,24 @@ modules:
       function: fn-expiring
       actionVerb: GET
       description: >-
-        List materials whose halal certificate is expired, missing, prohibited, or expires within the
-        given number of days, with supplier, expiry date, affected products and any open Jira task.
+        List materials whose halal certificate is expired, missing, prohibited,
+        or expires within the given number of days, with supplier, expiry date,
+        affected products and any open Jira task.
       inputs:
         days:
           title: Days ahead
           type: integer
           required: false
-          description: How many days ahead to look. Defaults to the warning window in settings (usually 60).
+          description: How many days ahead to look. Defaults to the warning window in
+            settings (usually 60).
     - key: audit-readiness
       name: Check halal audit readiness
       function: fn-audit
       actionVerb: GET
-      description: "Run a halal audit readiness check based on the Halal Product Assurance System (SJPH): supervisor, material list, certified critical materials, no prohibited materials, complete product recipes, renewal tasks. Returns a score and fixes."
+      description: "Run a halal audit readiness check based on the Halal Product
+        Assurance System (SJPH): supervisor, material list, certified critical
+        materials, no prohibited materials, complete product recipes, renewal
+        tasks. Returns a score and fixes."
       inputs:
         scope:
           title: Scope
@@ -100,7 +112,10 @@ modules:
       name: Create Jira tasks for halal risks
       function: fn-tasks
       actionVerb: CREATE
-      description: "Create a Jira task for every material whose halal certificate is expired, missing or expiring, or that is prohibited. Skips materials with an open task. Assigns tasks to the halal team from Teamwork Graph when set up."
+      description: "Create a Jira task for every material whose halal certificate is
+        expired, missing or expiring, or that is prohibited. Skips materials
+        with an open task. Assigns tasks to the halal team from Teamwork Graph
+        when set up."
       inputs:
         confirm:
           title: Confirm
@@ -112,8 +127,9 @@ modules:
       function: fn-certificate
       actionVerb: UPDATE
       description: >-
-        Record a new or renewed halal certificate for a material (number, issuer, expiry date). If the
-        material has an open Jira task, a comment is added and the task is moved to Done.
+        Record a new or renewed halal certificate for a material (number,
+        issuer, expiry date). If the material has an open Jira task, a comment
+        is added and the task is moved to Done.
       inputs:
         material:
           title: Material name
@@ -129,7 +145,8 @@ modules:
           title: Issuer
           type: string
           required: false
-          description: The certification body, e.g. "BPJPH (Indonesia)" or "JAKIM (Malaysia)".
+          description: The certification body, e.g. "BPJPH (Indonesia)" or "JAKIM
+            (Malaysia)".
         expiryDate:
           title: Expiry date
           type: string
@@ -147,8 +164,9 @@ modules:
         - Which halal certificates expire in the next 90 days?
         - Are we ready for a halal audit?
       followUpPrompt: >-
-        Suggest up to three short follow-up questions a Halal Supervisor would ask next, based on the
-        last answer (for example creating renewal tasks, checking an affected product, or audit readiness).
+        Suggest up to three short follow-up questions a Halal Supervisor would
+        ask next, based on the last answer (for example creating renewal tasks,
+        checking an affected product, or audit readiness).
       actions:
         - check-ingredients
         - get-compliance-overview
@@ -233,7 +251,7 @@ permissions:
     - read:graph:project:jira
 
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/9fb0d44c-732b-40c3-ab42-ba950feb69b7
   runtime:
     name: nodejs24.x
     memoryMB: 256
